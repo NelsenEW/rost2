@@ -1,0 +1,71 @@
+# cargo deny check   (https://embarkstudios.github.io/cargo-deny/)
+# Default build: features zenoh, security, python. The LGPL-3.0-only crates
+# (malachite-*) come with `python` (RustPython); build with
+# `--no-default-features --features zenoh,security` for a binary without them.
+
+[graph]
+all-features = false
+
+[advisories]
+ignore = [
+  # Decompression of LZ4 blocks. zenoh 1.10.2 pins lz4_flex 0.10 and calls it only with
+  # its `transport_compression` feature, which rost2 does not enable.
+  { id = "RUSTSEC-2026-0041", reason = "not compiled in; waiting for zenoh to update" },
+  # Unmaintained, no known vulnerability; there is no maintained version to move to.
+  { id = "RUSTSEC-2026-0543", reason = "needed by x509-certificate (RustDDS security)" },
+]
+
+[licenses]
+confidence-threshold = 0.9
+allow = [
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "MIT",
+  "MIT-0",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Zlib",
+  "Unicode-3.0",
+  "Unicode-DFS-2016",
+  "CC0-1.0",
+  "0BSD",
+  "BSL-1.0",
+  "MPL-2.0",
+  "EPL-2.0",
+  "PSF-2.0",
+  "LGPL-3.0-only",
+  "Unlicense",
+  "bzip2-1.0.6",
+  "BSD-2-Clause-Views",
+]
+
+# Crates that ship a license file but no SPDX expression.
+[[licenses.clarify]]
+crate = "rustpython-pylib"   # CPython's Lib/ (Python Software Foundation License)
+expression = "PSF-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "rustpython-doc"     # CPython docstrings
+expression = "PSF-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "mt19937"            # Matsumoto & Nishimura's MT19937 (3-clause BSD terms)
+expression = "BSD-3-Clause"
+license-files = []
+
+[[licenses.clarify]]
+crate = "syn-ext"
+expression = "BSD-2-Clause"
+license-files = []
+
+[bans]
+multiple-versions = "allow"
+wildcards = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

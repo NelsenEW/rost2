@@ -1,0 +1,5 @@
+/target
+*.mcap
+*.db3
+/.claude/
+!crates/rost2-bag/tests/fixtures/*.mcap

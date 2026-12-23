@@ -1,0 +1,37 @@
+[package]
+name = "rost2-launch"
+description = "Native ROS 2 launch system for rost2: launch model, executor, XML/YAML/Python frontends"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[features]
+default = ["python"]
+# `.launch.py` support through an embedded RustPython interpreter (initialised lazily).
+python = [
+    "dep:rustpython-vm", "dep:rustpython-stdlib", "dep:rustpython-pylib",
+    "dep:rustpython-ruff_python_ast", "dep:rustpython-ruff_python_parser", "dep:rustpython-ruff_text_size",
+    "dep:rustpython-ruff_source_file", "dep:rustpython-ruff_python_trivia", "dep:malachite-bigint",
+]
+
+[dependencies]
+anyhow.workspace = true
+yaml-rust2 = "0.10"
+regex = "1"
+libc = "0.2"
+roxmltree = "0.20"
+rost2-core.workspace = true
+rustpython-vm = { version = "0.6.0", optional = true, default-features = false, features = ["compiler", "gc", "host_env", "stdio", "freeze-stdlib", "importlib", "encodings"] }
+rustpython-stdlib = { version = "0.6.0", optional = true, default-features = false, features = ["compiler", "host_env"] }
+rustpython-pylib = { version = "0.6.0", optional = true, features = ["freeze-stdlib"] }
+# rustpython 0.6.0 does not build against ruff 0.16.10 (AST API change); pin what it was released with.
+rustpython-ruff_python_ast = { version = "=0.16.5", optional = true }
+rustpython-ruff_python_parser = { version = "=0.16.5", optional = true }
+rustpython-ruff_text_size = { version = "=0.16.5", optional = true }
+rustpython-ruff_source_file = { version = "=0.16.5", optional = true }
+rustpython-ruff_python_trivia = { version = "=0.16.5", optional = true }
+# pymath accepts any malachite-bigint 0.x; rustpython-stdlib 0.6.0 needs the same one it uses (0.12).
+malachite-bigint = { version = "=0.12.0", optional = true }

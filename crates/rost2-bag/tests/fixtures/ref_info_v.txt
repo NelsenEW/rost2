@@ -1,0 +1,15 @@
+
+Files:             ref_bag_0.mcap
+Bag size:          11.7 KiB
+Storage id:        mcap
+ROS Distro:        jazzy
+Duration:          1.999793830s
+Start:             Dec  4 2026 06:25:15.203143446 (1796365515.203143446)
+End:               Dec  4 2026 06:25:17.202937276 (1796365517.202937276)
+Messages:          10
+Topic information: Topic: /chatter | Type: std_msgs/msg/String | Count: 4 | Size Contribution: 108 B | Serialization Format: cdr
+                   Topic: /pose | Type: geometry_msgs/msg/PoseStamped | Count: 6 | Size Contribution: 456 B | Serialization Format: cdr
+Services:          0
+Service information: 
+Actions:           0
+Action information: 

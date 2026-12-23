@@ -1,0 +1,8 @@
+<launch>
+  <arg name="autostart" default="true"/>
+  <arg name="ns" default="/ns"/>
+  <node_container pkg="rclcpp_components" exec="component_container" name="box" namespace="" output="screen">
+    <composable_node pkg="demo_nodes_cpp" plugin="demo_nodes_cpp::Listener" name="ear"/>
+    <composable_lifecycle_node pkg="nav2_map_server" plugin="nav2_map_server::MapServer" name="maps" namespace="$(var ns)" autostart="$(var autostart)"/>
+  </node_container>
+</launch>

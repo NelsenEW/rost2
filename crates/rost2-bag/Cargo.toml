@@ -1,0 +1,21 @@
+[package]
+name = "rost2-bag"
+description = "rosbag2-compatible bag reading and writing (MCAP and sqlite3 storage, zstd compression) for rost2"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+rost2-core.workspace = true
+anyhow.workspace = true
+mcap = "0.26"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+memmap2 = "0.9"
+yaml-rust2 = "0.10"
+zstd = "0.14"
+rusqlite = { version = "0.44", features = ["bundled"] }
+regex = "1"
+libc = "0.2"

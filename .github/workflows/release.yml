@@ -1,0 +1,41 @@
+name: Release
+on:
+  push: {tags: ["v*"]}
+permissions: {contents: read}
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:  # the oldest runners, for the widest glibc compatibility
+          - {os: ubuntu-22.04, target: x86_64-linux}
+          - {os: ubuntu-22.04-arm, target: aarch64-linux}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with: {persist-credentials: false}
+      - name: the tag is the version in Cargo.toml
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - run: sudo apt-get update && sudo apt-get install -y libffi-dev
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1  # stable
+        with: {toolchain: stable}
+      - run: cargo install cargo-about --version 0.9.3 --locked --features cli
+      - run: cargo about generate about.hbs > THIRD_PARTY_LICENSES.html
+      - run: cargo build -p rost2 --release --locked
+      - run: |
+          mkdir dist && cp target/release/rost2 LICENSE NOTICE THIRD_PARTY_LICENSES.html dist/
+          tar -C dist -czf rost2-${{ matrix.target }}.tar.gz .
+          sha256sum rost2-${{ matrix.target }}.tar.gz > rost2-${{ matrix.target }}.tar.gz.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with: {name: "${{ matrix.target }}", path: "rost2-*.tar.gz*", if-no-files-found: error}
+  # The only job that may write: it runs no third-party build code.
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions: {contents: write, id-token: write, attestations: write}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
+        with: {merge-multiple: true}
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be  # v2
+        with: {subject-path: "rost2-*.tar.gz"}
+      - env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}"}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes rost2-*.tar.gz*

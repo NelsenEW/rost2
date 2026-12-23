@@ -1,0 +1,4 @@
+<launch>
+  <!-- respawn with a delay and a retry limit -->
+  <executable cmd="sh -c 'echo run; exit 1'" name="flaky" output="screen" respawn="true" respawn_delay="0.2" respawn_max_retries="2"/>
+</launch>

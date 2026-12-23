@@ -1,0 +1,7 @@
+<launch>
+  <arg name="who" description="who to greet"/>
+  <arg name="punct" default="!"/>
+  <log message="included says hi to $(var who)$(var punct) from $(dirname)"/>
+  <push_ros_namespace namespace="inc"/>
+  <executable cmd="echo included-process $(var who)" output="screen"/>
+</launch>

@@ -1,0 +1,30 @@
+<launch>
+  <!-- ROS nodes: names, namespaces, params (inline, nested, typed, files), remaps, args -->
+  <arg name="ns" default="demo" description="namespace for the demo nodes"/>
+  <arg name="rate" default="2.5"/>
+  <arg name="use_listener" default="true" description="start the listener">
+    <choice value="true"/>
+    <choice value="false"/>
+  </arg>
+  <let name="topic" value="chatter_$(var ns)"/>
+  <set_parameter name="use_sim_time" value="false"/>
+  <set_remap from="unused_topic" to="also_unused"/>
+  <node pkg="demo_nodes_cpp" exec="talker" name="talker" namespace="$(var ns)" output="screen" args="--extra-arg" ros_args="--log-level info">
+    <param name="rate" value="$(var rate)"/>
+    <param name="str_param" value="hello world"/>
+    <param name="int_list" value="[1, 2, 3]"/>
+    <param name="typed_str" value="42" type="str"/>
+    <param name="flag" value="yes"/>
+    <param name="nested">
+      <param name="a" value="1"/>
+      <param name="b" value="two"/>
+    </param>
+    <param from="$(dirname)/params.yaml"/>
+    <remap from="chatter" to="$(var topic)"/>
+  </node>
+  <node pkg="demo_nodes_cpp" exec="listener" name="listener" namespace="$(var ns)" output="screen" if="$(var use_listener)">
+    <remap from="chatter" to="$(var topic)"/>
+    <env name="LISTENER_ENV" value="1"/>
+  </node>
+  <node pkg="demo_nodes_cpp" exec="parameter_blackboard" output="log"/>
+</launch>

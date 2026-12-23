@@ -1,0 +1,4 @@
+<launch>
+  <!-- a missing required argument of an include is a launch error -->
+  <include file="$(dirname)/included.launch.xml"/>
+</launch>

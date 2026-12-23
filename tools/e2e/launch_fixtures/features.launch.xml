@@ -1,0 +1,55 @@
+<launch>
+  <!-- Non-ROS launch features with deterministic output (processes are shells). -->
+  <arg name="name" default="world"/>
+  <arg name="mode" default="a" description="a mode">
+    <choice value="a"/>
+    <choice value="b"/>
+  </arg>
+  <arg name="count" default="3"/>
+  <let name="greeting" value="hello $(var name)"/>
+  <log message="greeting is '$(var greeting)'"/>
+  <log message="eval: $(eval '$(var count) * 2 + 1')"/>
+  <log message="eval str: $(eval '&quot;$(var mode)&quot; == &quot;a&quot;')"/>
+  <log message="env: $(env FEATURE_ENV_UNSET fallback)"/>
+  <log message="equals: $(equals $(var mode) a) not-equals: $(not-equals $(var mode) a)"/>
+  <log message="if: $(if $(equals $(var mode) a) yes no) and: $(and true false) or: $(or true false) not: $(not false)"/>
+  <log message="filename: $(filename)"/>
+  <log message="pkg share: $(find-pkg-share demo_nodes_cpp)"/>
+  <log message="exec in pkg: $(exec-in-pkg talker demo_nodes_cpp)"/>
+  <log message="command: $(command 'echo from command')"/>
+  <log message="only in mode a" if="$(eval '&quot;$(var mode)&quot; == &quot;a&quot;')"/>
+  <log message="never" unless="true"/>
+  <set_env name="FEATURE_ENV" value="set"/>
+  <append_env name="FEATURE_ENV" value="appended" separator=","/>
+  <append_env name="FEATURE_PATH" value="/first" prepend="true"/>
+  <group>
+    <let name="name" value="scoped"/>
+    <set_env name="GROUP_ENV" value="inside"/>
+    <log message="inside group: $(var name) $(env GROUP_ENV)"/>
+  </group>
+  <log message="after group: $(var name) $(env GROUP_ENV none)"/>
+  <group scoped="false">
+    <let name="leaky" value="leaked"/>
+  </group>
+  <log message="unscoped: $(var leaky)"/>
+  <group forwarding="false">
+    <keep name="mode" value="$(var mode)"/>
+    <log message="not forwarded: $(var name 'no-name') mode $(var mode)"/>
+  </group>
+  <executable cmd="sh -c 'echo out:$FEATURE_ENV; echo err:$FEATURE_PATH 1&gt;&amp;2'" output="screen" name="shell"/>
+  <executable cmd="sh -c 'echo logged-only; echo logged-err 1&gt;&amp;2'" output="log"/>
+  <executable cmd="echo both $(var greeting)" output="both"/>
+  <executable cmd="sh -c 'printf no-newline'" output="screen" name="nonl"/>
+  <executable cmd="sh -c 'exit 3'" output="screen" name="fails"/>
+  <executable cmd="env" output="log" name="envdump">
+    <env name="EXTRA_ENV" value="extra"/>
+  </executable>
+  <timer period="0.5">
+    <log message="timer fired with $(var greeting)"/>
+    <executable cmd="echo from timer" output="screen"/>
+  </timer>
+  <include file="$(dirname)/included.launch.xml">
+    <arg name="who" value="$(var name)"/>
+  </include>
+  <log message="after include: $(var who 'unset')"/>
+</launch>

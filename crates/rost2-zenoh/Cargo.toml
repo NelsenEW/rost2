@@ -1,0 +1,21 @@
+[package]
+name = "rost2-zenoh"
+description = "rmw_zenoh_cpp compatible graph, raw pub/sub and service client for rost2 (pure Rust, no rcl)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+rost2-core.workspace = true
+rost2-dds.workspace = true
+anyhow.workspace = true
+# Only the TCP transport: rmw_zenoh_cpp's default session config connects to
+# the router over `tcp/localhost:7447` and peers listen on TCP.
+zenoh = { version = "1", default-features = false, features = ["transport_tcp"] }
+# Advanced pub/sub (publisher caches, late-joiner history queries), as
+# rmw_zenoh_cpp uses for TRANSIENT_LOCAL.
+zenoh-ext = { version = "1", default-features = false, features = ["unstable"] }
+xxhash-rust = { version = "0.8", features = ["xxh3"] }

@@ -1,0 +1,5 @@
+<launch>
+  <!-- on_exit=shutdown (required process) brings down the long-running sleeper -->
+  <executable cmd="sleep 30" name="sleeper" output="screen" sigterm_timeout="1.0" sigkill_timeout="1.0"/>
+  <executable cmd="sh -c 'sleep 0.5; echo done; exit 0'" name="required" output="screen" on_exit="shutdown"/>
+</launch>

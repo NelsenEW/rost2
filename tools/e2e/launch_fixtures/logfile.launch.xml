@@ -1,0 +1,7 @@
+<launch>
+  <log_info message="hello"/>
+  <executable cmd="sh -c 'echo out; echo err 1&gt;&amp;2'" output="both" name="both"/>
+  <executable cmd="echo mine" output="own_log" name="own"/>
+  <executable cmd="true" output="log" name="silent"/>
+  <timer period="0.6"><executable cmd="true" output="screen" name="last" on_exit="shutdown"/></timer>
+</launch>

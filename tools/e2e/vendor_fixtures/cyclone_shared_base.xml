@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Settings shared by every robot; an overlay file follows in CYCLONEDDS_URI. -->
+<CycloneDDS xmlns="https://cdds.io/config">
+  <Domain id="any">
+    <Discovery>
+      <ParticipantIndex>auto</ParticipantIndex>
+      <MaxAutoParticipantIndex>120</MaxAutoParticipantIndex>
+    </Discovery>
+    <SharedMemory><Enable>false</Enable></SharedMemory>
+  </Domain>
+</CycloneDDS>

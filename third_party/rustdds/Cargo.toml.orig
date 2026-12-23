@@ -1,0 +1,167 @@
+[package]
+name = "rustdds"
+version = "0.15.1"
+authors = ["Juhana Helovuo <juhana.helovuo@atostek.com>",
+  "Oiva Moisio <oiva.moisio@atostek.com>",
+  "Miska Melkinen <miska.melkinen@atostek.com>",
+  "Lauri Eneh <lauri.eneh@atostek.com>",
+  "Olli Huopio <olli.huopio@atostek.com>", 
+  "Selim Virtanen <selim.virtanen@atostek.com>"
+]
+description = "Native Rust DDS implementation with RTPS"
+# readme = "README.md" # README.md is already the default.
+keywords = ["network","protocol","dds","rtps"]
+license = "Apache-2.0"
+edition = "2021"
+rust-version = "1.88.0"
+homepage = "https://atostek.com/en/products/rustdds/"  
+repository = "https://github.com/Atostek/RustDDS"
+categories = ["network-programming", "science::robotics"] 
+# the science-robotics category is because of ROS2
+
+# Optimized build that still carries debug info (and, on macOS, a packed .dSYM)
+# so sampling profilers (xctrace / Instruments Time Profiler, samply, perf) can
+# symbolicate the hot path. Build the perf examples with:
+#   cargo build --profile profiling --example ddsperf --example shape_main
+# Binaries land in target/profiling/examples/. Used by scripts/perf_profile.sh.
+[profile.profiling]
+inherits = "release"
+debug = true
+split-debuginfo = "packed"
+strip = false
+
+[features]
+# Feature "mio_08" exposes integration with the "mio" crate version 0.8.x:
+# DataReaders/DataWriters implement `mio_08::event::Source` so they can be
+# registered directly with a mio-0.8 `Poll`. When disabled, RustDDS still
+# supports synchronous polling via mio-1.2 and asynchronous polling via
+# `futures::Stream`. Disabling this feature drops the `mio` (0.8) dependency.
+# NOTE: this feature is NOT enabled by default.
+mio_08 = ["dep:mio_08"]
+
+# mio 1.2 is the default public polling API. This no-op feature is retained
+# for downstream crates that previously requested `rustdds/mio_1`.
+mio_1 = []
+
+# Legacy mio 0.6 Evented integration. It remains on by default during the
+# migration, but `--no-default-features` removes mio 0.6 entirely.
+mio_06 = ["dep:mio_06", "dep:mio-extras"]
+
+default = ["mio_06"]
+
+# Feature "security" implements the OMG "DDS Security" specification v 1.1
+# It adds a large amount of new code and dependencies.
+security = [
+  "dep:serde-xml-rs", "dep:glob", "dep:mailparse", 
+  "dep:x509-certificate", "dep:x509-cert", 
+  "dep:tempfile", "dep:newline-converter", 
+  "dep:ring", "dep:der", 
+  "dep:bcder",
+  "dep:openssl", "dep:cryptoki"
+  ]
+
+# If feature "build_openssl" is enabled (along with feature "security"),
+# a local copy of OpenSSL will be built.
+# Otherwise, we try to use the system installation of OpenSSL.
+build_openssl = ["openssl?/vendored"]
+
+[dependencies]
+mio_06 = { package = "mio" , version ="^0.6.23", optional = true }
+mio-extras = { version = "2.0.6", optional = true }
+
+# Internal reactor and default public polling API. The legacy public `mio`
+# name remains mio 0.6 whenever feature `mio_06` is enabled.
+mio1 = { package = "mio", version = "1.2", features = ["net", "os-poll", "os-ext"] }
+
+mio_08 = { package = "mio" , version ="0.8.5", features = ["net", "os-poll"], optional = true } 
+socketpair = "0.19"
+
+bit-vec = "0.10.1"
+speedy = "0.8.0"
+log = "0.4.11"
+num-traits = "0.2"
+num-derive = "0.5.1"
+serde = { version = "1.0", features = ["derive"] }
+serde_repr="0.1"
+byteorder = { version = "1.3", features = ["i128"] }
+rand = "0.10.2"
+chrono = { version = "0.4.35", features = ["serde"] }
+enumflags2 = { version = "0.7.7", features = ["serde"] }
+pastey = "0.2"
+md5 = "0.8.0"
+socket2 = { version = "0.6", features = ["all"] }
+bytes = "1.11"
+static_assertions = "1.1"
+thiserror = "2.0.9"
+# cdr-encoding = { path = "../cdr-encoding", version="0.11" }
+cdr-encoding = { version="0.11" }
+cdr-encoding-size = { version="^0.5" }
+futures = "0.3.28"
+
+# Cross-platform network-interface enumeration (index, IPv4 subnet, MTU,
+# loopback/multicast flags) used for per-peer path-MTU resolution and locator
+# selection. `default-features = false` drops the `gateway` feature (default
+# route / gateway lookup, which pulls in netlink on Linux); we only need
+# `get_interfaces()`.
+netdev = { version = "0.46", default-features = false }
+
+# For DDS Security:
+serde-xml-rs = { version = "0.6" , optional = true } # for reading spec-mandated XML config files
+glob = { version = "0.3" , optional = true } # for reading spec-mandated XML config files
+mailparse = { version = "0.18" , optional = true } # for reading S/MIME-encoded (XML) config files
+x509-certificate = { version = "0.25" , optional = true } # for configuration certificates
+x509-cert = { version = "0.3" , optional = true }
+tempfile = { version = "3" , optional = true } # for calling external openssl command. Remove when no longer used.
+newline-converter = { version = "0.3" , optional = true } # helper for handling S/MIME
+ring = { version = "0.17" , optional = true } # Cryptographic primitives
+der = { version = "0.8" , features = ["oid", "derive", "alloc"], optional = true } # ASN.1 DER encoding (re-exports const-oid ObjectIdentifier via `der::asn1`)
+bcder = { version = "0.7" , optional = true } # ASN.1 DER encoding
+openssl = { version = "0.10.70", optional = true }
+cryptoki = { version = "0.12.1", optional = true }
+[target.'cfg(unix)'.dependencies]
+# Used to capture the receiving interface of incoming UDP datagrams via
+# recvmsg()/IP_PKTINFO for interface-aware transmit-locator selection.
+nix = { version = "0.31", features = ["net", "socket", "uio"] }
+
+[dev-dependencies]
+serde_repr = {version = "0.1" }
+log = "0.4"
+log4rs = "1.4"
+test-case = "3.1.0"
+env_logger = "0.11"
+test-log = "0.2.20"
+hex-literal = "1.0"
+anyhow = "1.0" # for test cases
+
+# shapes-demo
+clap = { version = "4.5", features = ["derive"] }
+ctrlc = "3.1.6"
+
+# async-shapes-demo
+smol = "2.0"
+
+async-io ="2.4" # ddsperf
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+procfs = "0.18" # for ddsperf
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+libc = "0.2" # for ddsperf CPU/RSS reporting on macOS
+
+# This example registers RustDDS entities with a mio-0.8 Poll, so it needs the
+# optional "mio_08" feature (and thus the mio-0.8 crate) to build.
+[[example]]
+name = "shapes_demo_mio_08"
+path = "examples/shapes_demo_mio_08/main.rs"
+required-features = ["mio_08"]
+
+# Same demo, registered with a mio-1.2 Poll. Requires the optional "mio_1"
+# feature. The default build does not include it.
+[[example]]
+name = "shapes_demo_mio_1"
+path = "examples/shapes_demo_mio_1/main.rs"
+
+[[example]]
+name = "shapes_demo"
+path = "examples/shapes_demo/main.rs"
+required-features = ["mio_06"]

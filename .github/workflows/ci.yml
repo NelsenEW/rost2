@@ -1,0 +1,46 @@
+name: CI
+on:
+  push: {branches: [main]}
+  pull_request:
+concurrency: {group: "ci-${{ github.ref }}", cancel-in-progress: true}
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with: {persist-credentials: false}
+      - run: sudo apt-get update && sudo apt-get install -y libffi-dev
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1  # stable
+        with: {toolchain: stable}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2
+      - run: cargo test --workspace --exclude rustdds --release --locked
+      - run: cargo build -p rost2 --release --locked
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with: {name: rost2, path: target/release/rost2}
+  # Licences, known vulnerabilities and sources of every dependency (deny.toml).
+  dependencies:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with: {persist-credentials: false}
+      - run: cargo install cargo-deny --version 0.22.3 --locked && cargo deny check
+  # The same commands through ros2 and rost2 on a live graph.
+  compare:
+    needs: test
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        rmw: [rmw_fastrtps_cpp, rmw_cyclonedds_cpp]
+        suite: [compare.sh, leave.sh, lyrical.sh, extend.sh]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
+        with: {name: rost2}
+      - run: chmod +x rost2 && docker build -q -t rost2-test:lyrical-full -f tools/e2e/Dockerfile tools/e2e
+      - run: >
+          docker run --rm -e RMW_IMPLEMENTATION=${{ matrix.rmw }} -e ROS_DOMAIN_ID=42
+          -v $PWD/rost2:/rost2:ro -v $PWD/tools:/tools:ro
+          rost2-test:lyrical-full bash /tools/e2e/${{ matrix.suite }}

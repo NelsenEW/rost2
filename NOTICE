@@ -1,0 +1,131 @@
+rost2
+Copyright 2026 Nelsen Winata
+https://github.com/NelsenEW/rost2
+
+This product is an independent Rust implementation of the ROS 2 command line
+interface. It is not affiliated with or endorsed by Open Robotics.
+
+It bundles ROS 2 interface definition files (.msg/.srv/.action) from the
+following packages under crates/rost2-core/interfaces/, used unmodified so that
+core functionality works without a sourced ROS environment:
+
+  builtin_interfaces, rcl_interfaces, action_msgs, rmw_dds_common,
+  service_msgs, rosgraph_msgs, std_msgs, type_description_interfaces,
+  lifecycle_msgs, rosbag2_interfaces -- Copyright Open Source Robotics Foundation, Inc. and
+                     contributors, Apache License 2.0
+  unique_identifier_msgs -- Copyright 2012, Jack O'Quin, BSD 3-Clause License
+                     (full text at the end of this file)
+
+Test fixtures under crates/rost2-core/tests/ were generated with rclpy and
+contain interface definitions from the packages above plus geometry_msgs,
+sensor_msgs, example_interfaces and action_tutorials_interfaces (Apache 2.0).
+
+Output formats, help texts and error messages intentionally reproduce those of
+ros2cli and its plugins for drop-in compatibility. These files are copied or
+generated from the ROS 2 projects below, all under the Apache License 2.0
+(see LICENSE); copyright headers inside the files are kept:
+
+  * crates/rost2/templates/pkg/ (22 files): the `pkg create` templates of
+    ros2pkg, unmodified, from https://github.com/ros2/ros2cli.
+    Copyright Open Source Robotics Foundation, Inc. and contributors.
+  * crates/rost2/templates/sros2/: default_policy.xml, unmodified, and
+    governance.xml, modified (the domain id is a placeholder), from
+    https://github.com/ros2/sros2.
+    Copyright Canonical Ltd, Apex.AI, Inc., Open Source Robotics Foundation,
+    Inc. and contributors.
+  * crates/rost2/templates/licenses/ (8 files): the license texts that
+    `pkg create --license` writes, unmodified, from ament_copyright in
+    https://github.com/ament/ament_lint.
+    Copyright Open Source Robotics Foundation, Inc. and contributors.
+    Each text is the license it names; none of them applies to rost2 itself
+    except the Apache License 2.0.
+  * crates/rost2/src/argparse/spec.rs: command descriptions, option definitions
+    and help texts, generated from the installed ros2cli and its plugins by
+    tools/gen_cli_spec.py, from
+    https://github.com/ros2/ros2cli, https://github.com/ros2/sros2,
+    https://github.com/ros2/rosbag2 (ros2bag) and
+    https://github.com/ros2/launch_ros (ros2launch).
+    Copyright the respective authors and contributors.
+
+The rmw_zenoh backend (crates/rost2-zenoh) and the REP-2016 type hashing
+(crates/rost2-core/src/idl/type_hash.rs) are adapted from the Zenoh backend of
+ros2-client 0.12.1 (https://github.com/Atostek/ros2-client, Copyright Atostek
+Oy, Apache License 2.0), and follow rmw_zenoh_cpp
+(https://github.com/ros2/rmw_zenoh) and rosidl_generator_type_description
+(https://github.com/ros2/rosidl), both Apache License 2.0.
+
+The vendored DDS implementation under third_party/rustdds is RustDDS 0.15.1
+(https://github.com/Atostek/RustDDS, Copyright Atostek Oy, Apache License 2.0),
+modified by the rost2 authors; every change is listed in
+third_party/rustdds/ROST2_PATCHES.md.
+
+Third-party code compiled into the rost2 binary
+------------------------------------------------
+
+The binary statically links the Rust crates of its dependency graph (each under
+its own license; `cargo about generate about.hbs > THIRD_PARTY_LICENSES.html`
+collects every license text, `cargo deny check licenses` checks them against
+deny.toml). Besides Apache-2.0 and MIT, these licenses occur:
+
+  * LGPL-3.0-only: malachite-base, malachite-nz, malachite-q, malachite-bigint
+    (https://github.com/mhogrefe/malachite), pulled in by RustPython for the
+    `python` feature (.launch.py). Their source is on crates.io at the
+    versions in Cargo.lock. The corresponding rost2 source of a release is this
+    repository at its tag (Apache-2.0) with Cargo.lock, so the binary can be
+    rebuilt against a modified malachite (LGPL-3.0 section 4(d)(0)). A binary
+    without LGPL code: `cargo build --release -p rost2 --no-default-features
+    --features zenoh,security`.
+  * PSF-2.0: the Python standard library and docstrings bundled by RustPython
+    (rustpython-pylib, rustpython-doc), pymath. Copyright Python Software
+    Foundation.
+  * MIT: RustPython (https://github.com/RustPython/RustPython).
+  * MPL-2.0: option-ext (unmodified; source on crates.io).
+  * Apache-2.0 AND ISC: ring (contains code derived from BoringSSL), used by
+    the DDS-Security plugins.
+  * EPL-2.0 OR Apache-2.0: Zenoh crates (used under Apache-2.0).
+  * BSD-2-Clause, BSD-2-Clause-Views, BSD-3-Clause, ISC, Zlib, Unicode-3.0,
+    CC0-1.0, BSL-1.0, bzip2-1.0.6 (libbz2-rs-sys), Unlicense: various crates.
+
+C libraries built from source and linked statically:
+
+  * OpenSSL 3 (Apache License 2.0), via openssl-src, for DDS-Security.
+  * SQLite (public domain), via libsqlite3-sys, for rosbag2 sqlite3 storage.
+  * zstd (BSD-3-Clause, Copyright Meta Platforms, Inc.), via zstd-sys.
+  * LZ4 (BSD-2-Clause, Copyright Yann Collet), via lz4-sys.
+
+Linked dynamically at run time: glibc (LGPL-2.1-or-later), libgcc_s (GPL-3.0
+with the GCC Runtime Library Exception) and, with the `python` feature,
+libffi (MIT).
+
+License of unique_identifier_msgs
+---------------------------------
+
+BSD 3-Clause License
+
+Copyright (C) 2012, Jack O'Quin
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+* Neither the name of the copyright holder nor the names of its
+  contributors may be used to endorse or promote products derived from
+  this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

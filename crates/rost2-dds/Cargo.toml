@@ -1,0 +1,25 @@
+[package]
+name = "rost2-dds"
+description = "ROS 2 graph discovery, raw pub/sub and services for rost2 (RustDDS based, no rcl)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+rost2-core.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+rustdds = "0.15.1"
+netdev = { version = "0.46", default-features = false }
+log = "0.4"
+libc = "0.2"
+
+[features]
+# SROS2 (ROS_SECURITY_*): RustDDS DDS-Security plugins. OpenSSL is built
+# from source and linked statically (build_openssl) so the rost2 binary has
+# no libssl runtime dependency on robots.
+security = ["rustdds/security", "rustdds/build_openssl"]

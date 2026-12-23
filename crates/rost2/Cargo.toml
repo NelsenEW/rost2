@@ -1,0 +1,45 @@
+[package]
+name = "rost2"
+description = "A fast, drop-in ros2cli replacement written in Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["ros", "ros2", "robotics", "cli", "dds"]
+categories = ["command-line-utilities", "science::robotics"]
+
+[[bin]]
+name = "rost2"
+path = "src/main.rs"
+
+[features]
+default = ["zenoh", "security", "python"]
+# rmw_zenoh_cpp backend, used when RMW_IMPLEMENTATION=rmw_zenoh_cpp.
+zenoh = ["dep:rost2-zenoh"]
+# SROS2 secure DDS transport (ROS_SECURITY_ENABLE=true).
+security = ["rost2-dds/security"]
+# `.launch.py` support in `ros2 launch` (embedded RustPython).
+python = ["rost2-launch/python"]
+
+[dependencies]
+rost2-core.workspace = true
+rost2-dds.workspace = true
+rost2-zenoh = { workspace = true, optional = true }
+rost2-bag.workspace = true
+rost2-launch = { path = "../rost2-launch", default-features = false }
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+clap = { version = "4", features = ["derive", "env"] }
+rustdds = "0.15.1"
+yaml-rust2 = "0.10"
+ctrlc = "3"
+regex = "1"
+libc = "0.2"
+# ros2 security: pure-Rust ECDSA P-256 keys/signatures and XML parsing (no OpenSSL).
+p256 = "0.14"
+sha2 = "0.10"
+roxmltree = "0.20"

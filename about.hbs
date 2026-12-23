@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>rost2 third-party licenses</title>
+<style>body{font:14px/1.45 system-ui,sans-serif;max-width:60rem;margin:1rem auto;padding:0 1rem}pre{white-space:pre-wrap;background:#f6f6f6;padding:.6rem;font-size:12px}li{margin:.15rem 0}</style></head>
+<body>
+<h1>Third-party licenses in rost2</h1>
+<p>Every Rust crate compiled into the <code>rost2</code> binary (default features), grouped by license.
+Also statically linked: OpenSSL 3 (Apache-2.0, built by <code>openssl-src</code>), SQLite (public domain, via
+<code>libsqlite3-sys</code>), zstd (BSD-3-Clause, via <code>zstd-sys</code>), LZ4 (BSD-2-Clause, via <code>lz4-sys</code>),
+the vendored RustDDS 0.15.1 with rost2's patches (Apache-2.0, Atostek Oy; <code>third_party/rustdds</code>) and
+RustPython's bundled Python standard library (PSF-2.0). Dynamically linked: glibc (LGPL-2.1+), libgcc_s (GPL-3.0
+with the GCC Runtime Library Exception), libffi (MIT).</p>
+<p><b>LGPL-3.0-only:</b> the <code>malachite-*</code> crates (used by RustPython for <code>.launch.py</code>) are
+statically linked. Their source is on crates.io at the versions listed below; the complete corresponding rost2
+source and <code>Cargo.lock</code> are published with each release, so the binary can be rebuilt (relinked) against a
+modified malachite with a <code>[patch.crates-io]</code> entry (LGPL-3.0 section 4(d)(0)). A build without them:
+<code>cargo build --release -p rost2 --no-default-features --features zenoh,security</code>.</p>
+<h2>Overview</h2>
+<ul>
+{{#each overview}}<li><a href="#{{id}}">{{name}}</a> ({{count}})</li>
+{{/each}}</ul>
+{{#each licenses}}
+<h2 id="{{id}}">{{name}}</h2>
+<p>Used by:</p>
+<ul>{{#each used_by}}<li><a href="{{#if crate.repository}}{{crate.repository}}{{else}}https://crates.io/crates/{{crate.name}}{{/if}}">{{crate.name}} {{crate.version}}</a></li>{{/each}}</ul>
+<pre>{{text}}</pre>
+{{/each}}
+</body></html>

@@ -1,0 +1,51 @@
+launch:
+  # YAML frontend: typed attributes, groups, includes, nodes
+  - arg:
+      name: name
+      default: world
+  - arg:
+      name: ns
+      default: yaml_ns
+  - let:
+      name: greeting
+      value: hello $(var name)
+  - log:
+      message: "yaml greeting: $(var greeting)"
+  - group:
+      scoped: true
+      children:
+        - push_ros_namespace:
+            namespace: $(var ns)
+        - set_parameter:
+            name: from_group
+            value: "1"
+        - node:
+            pkg: demo_nodes_cpp
+            exec: talker
+            name: yaml_talker
+            output: screen
+            param:
+              - name: double_param
+                value: 1.5
+              - name: list_param
+                value: [1, 2, 3]
+              - name: str_list
+                value: ["a", "b"]
+              - name: bool_param
+                value: true
+            remap:
+              - from: chatter
+                to: yaml_chatter
+  - executable:
+      cmd: echo yaml executable $(var name)
+      output: screen
+  - include:
+      file: $(dirname)/included.launch.xml
+      arg:
+        - name: who
+          value: yaml
+  - timer:
+      period: 0.3
+      children:
+        - log:
+            message: yaml timer

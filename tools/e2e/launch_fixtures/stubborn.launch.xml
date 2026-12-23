@@ -1,0 +1,4 @@
+<launch>
+  <!-- ignores SIGINT: shutdown escalates to SIGTERM after sigterm_timeout -->
+  <executable cmd="perl -e '$|=1; $SIG{INT}=sub{print qq(got-int).chr(10)}; sleep 1 while 1'" name="stubborn" output="screen" sigterm_timeout="1.0"/>
+</launch>

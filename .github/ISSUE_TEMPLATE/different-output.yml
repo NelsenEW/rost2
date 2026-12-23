@@ -1,0 +1,18 @@
+name: rost2 behaves differently from ros2
+description: The most useful report there is. If the two differ, that is a bug.
+labels: [parity]
+body:
+  - type: input
+    attributes: {label: Command, placeholder: "topic echo /scan --once"}
+    validations: {required: true}
+  - type: textarea
+    attributes: {label: What ros2 prints, render: text}
+    validations: {required: true}
+  - type: textarea
+    attributes: {label: What rost2 prints, render: text}
+    validations: {required: true}
+  - type: input
+    attributes: {label: ROS distro and RMW_IMPLEMENTATION, placeholder: "lyrical, rmw_cyclonedds_cpp"}
+    validations: {required: true}
+  - type: input
+    attributes: {label: rost2 version or commit}

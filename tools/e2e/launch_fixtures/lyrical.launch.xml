@@ -1,0 +1,39 @@
+<launch deprecated="use something newer">
+  <!-- Frontend features added in Lyrical. -->
+  <bool_arg name="flag" default="true" description="a flag"/>
+  <arg name="num" default="2"/>
+  <arg name="robots" default="{name: 'robotA', id: 1};{name: 'robotB', id: 2, extra: yes}"/>
+  <arg name="level" default="warning"/>
+  <log level="info" message="flag is $(var flag)"/>
+  <log level="$(var level)" message="level from a substitution"/>
+  <log level="fatal" message="fatal is critical"/>
+  <log level="notset" message="never shown"/>
+  <log_info message="info"/>
+  <log_warning message="warning"/>
+  <log_error message="error"/>
+  <log_debug message="debug"/>
+  <log_info message="join: $(string-join , a $(var num) c) path: $(path-join /tmp $(var num) x.yaml)"/>
+  <log_info message="or: $(or false true) and: $(and true true)"/>
+  <for len="$(var num)" name="i">
+    <log_info message="i=$(index i)"/>
+    <executable cmd="echo process $(index i)" output="screen" name="loop"/>
+  </for>
+  <for_each values="$(var robots)">
+    <log_info message="'$(for-var name)' id=$(for-var id) extra=$(for-var extra none)"/>
+  </for_each>
+  <for_each values=""><log_info message="no iterations"/></for_each>
+  <set_env name="LISTENER_ENV" value="before"/>
+  <timer period="0.4">
+    <log_info message="timer env: $(env LISTENER_ENV)"/>
+    <set_env name="LISTENER_ENV" value="only in the timer"/>
+  </timer>
+  <set_env name="LISTENER_ENV" value="after"/>
+  <timer period="0.8"><log_info message="second timer env: $(env LISTENER_ENV)"/></timer>
+  <group>
+    <rep_env><env name="ONLY" value="one"/></rep_env>
+    <log_info message="replaced: $(env ONLY) $(env HOME 'no home')"/>
+  </group>
+  <log_info message="env restored: $(env ONLY gone)"/>
+  <include file="$(dirname)/sub/where.launch.xml"/>
+  <log_info message="back in $(filename) of $(dirname)"/>
+</launch>

@@ -1,0 +1,4 @@
+/**:
+  ros__parameters:
+    from_file: 7
+    from_file_list: ["a", "b"]

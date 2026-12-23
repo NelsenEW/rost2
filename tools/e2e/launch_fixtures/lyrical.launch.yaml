@@ -1,0 +1,16 @@
+launch:
+  - bool_arg: {name: flag, default: "false"}
+  - log_info: {message: "flag $(var flag)"}
+  - for:
+      len: "2"
+      name: idx
+      children:
+        - log_warning: {message: "idx $(index idx)"}
+  - for_each:
+      values: "{a: 1.5};{a: [1, 2]};{a: true}"
+      children:
+        - log_info: {message: "a=$(for-var a)"}
+  - rep_env:
+      env:
+        - {name: ONLY, value: one}
+  - log_info: {message: "$(env ONLY) $(env HOME none)"}

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Two-computer robot profile (first computer), the settings a production robot fleet
+  uses: the DDS traffic is bound to the robot LAN interface so Cyclone never
+  picks Wi-Fi, VPN or Docker bridge interfaces; multicast is used for SPDP
+  only; the other computer is a unicast peer (discovery works with multicast
+  blocked); participant indices are automatic up to 120.
+-->
+<CycloneDDS xmlns="https://cdds.io/config"
+            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+            xsi:schemaLocation="https://cdds.io/config https://raw.githubusercontent.com/eclipse-cyclonedds/cyclonedds/master/etc/cyclonedds.xsd">
+  <Domain id="any">
+    <General>
+      <Interfaces>
+        <NetworkInterface address="10.42.0.1" priority="default" multicast="default"/>
+      </Interfaces>
+      <AllowMulticast>spdp</AllowMulticast>
+      <MaxMessageSize>14720B</MaxMessageSize>
+    </General>
+    <Discovery>
+      <Peers>
+        <Peer Address="10.42.0.2"/>
+      </Peers>
+      <ParticipantIndex>auto</ParticipantIndex>
+      <MaxAutoParticipantIndex>120</MaxAutoParticipantIndex>
+    </Discovery>
+    <Internal>
+      <SocketReceiveBufferSize min="10MB" max="10MB"/>
+      <SocketSendBufferSize min="10MB" max="10MB"/>
+      <Watermarks>
+        <WhcHigh>8MB</WhcHigh>
+      </Watermarks>
+    </Internal>
+    <SharedMemory>
+      <Enable>false</Enable>
+    </SharedMemory>
+  </Domain>
+</CycloneDDS>

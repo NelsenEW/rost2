@@ -1,0 +1,3 @@
+<launch>
+  <log_info message="now in $(filename) of $(dirname)"/>
+</launch>
