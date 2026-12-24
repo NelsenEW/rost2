@@ -146,7 +146,7 @@ if want service; then
   err call_badrate service call -r 0 "${REQ[@]}"
   check info_verbose service info -v /add_two_ints
   check info_plain service info /add_two_ints
-  check call_profile service call --qos-profile services_default "${REQ[@]}"
+  FILTER='/^waiting for service/d' check call_profile service call --qos-profile services_default "${REQ[@]}"
 fi
 
 if want param; then
