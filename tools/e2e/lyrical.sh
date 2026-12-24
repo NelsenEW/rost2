@@ -73,7 +73,8 @@ if want action; then
   goal() { (sleep 5; ros2 action send_goal /fibonacci example_interfaces/action/Fibonacci '{order: 5}' >/dev/null 2>&1) & }
   ECHO='s/^( *- )[0-9]+$/\1N/; s/(sec|nanosec): [0-9]+/\1: N/; s/, *[0-9]{9,}/,N/g; s/^([A-Z]+),[0-9,]*/\1,/'
   goal; FILTER=$ECHO both echo_feedback 12 action echo /fibonacci --interfaces FEEDBACK_TOPIC
-  goal; FILTER=$ECHO both echo_status 12 action echo /fibonacci -i 'status_topic'
+  # accepted and executing are published at almost the same time, and a slow reader gets only the second
+  goal; UNIQ=1 FILTER="$ECHO; s/^( +status: )[0-9]+/\1N/" both echo_status 12 action echo /fibonacci -i 'status_topic'
   goal; FILTER=$ECHO both echo_services 12 action echo /fibonacci -i 'GOAL_SERVICE|RESULT_SERVICE' --flow-style
   goal; UNIQ=1 FILTER="$ECHO; s/^( +status: )[0-9]+/\1N/" both echo_all 12 action echo /fibonacci example_interfaces/action/Fibonacci
   goal; UNIQ=1 FILTER='s/[0-9]+/N/g' both echo_csv 12 action echo /fibonacci --csv
