@@ -211,6 +211,11 @@ if want bag; then
   python3 $HERE/run_for.py 14 $ROST2 bag record --disable-keyboard-controls -o by_rost2 --actions /fibonacci --topics /plain >/tmp/r2.log 2>&1 & STREAMS+=($!)
   sleep 6; ros2 action send_goal /fibonacci example_interfaces/action/Fibonacci '{order: 5}' >/dev/null 2>&1; wait_streams; sleep 1
   ok recorded_both '[ -f by_ros2/metadata.yaml ] && [ -f by_rost2/metadata.yaml ]'
+  # With Fast DDS, Python's recorder often subscribes to one topic of this action and then stops looking
+  # (also when rost2 is not running). Then there is nothing to compare with: rost2 must still have all six.
+  subs() { grep -c "Subscribed to topic" $1; }
+  ok rost2_recorded_all '[ "$(subs /tmp/r2.log)" = 6 ]'
+  BAG=by_ros2; STALLED=; [ "$(subs /tmp/r1.log)" = 6 ] || { STALLED=1; BAG=by_rost2; echo "SKIP recorded, meta, schemas: Python ros2 subscribed to $(subs /tmp/r1.log) of 6 topics"; }
   # the readers: same bag, both tools
   for b in by_ros2 by_rost2; do
     check info_$b bag info $b
@@ -220,13 +225,15 @@ if want bag; then
   done
   # the recorders: same actions, counts and types (file sizes differ)
   acts() { ros2 bag info -v $1 | sed -n '/^Actions/,$p' | sed -E 's/Size Contribution: [^|]*\| //'; }
-  acts by_ros2 >"$OUT/recorded.ros2"; acts by_rost2 >"$OUT/recorded.rost2"
-  FILTER='' compare_streams recorded
   mcap_topics() { python3 -c "
 import yaml,sys
 for t in sorted(yaml.safe_load(open(sys.argv[1]+'/metadata.yaml'))['rosbag2_bagfile_information']['topics_with_message_count'],key=lambda t:t['topic_metadata']['name']):
     m=t['topic_metadata']; print(m['name'],m['type'],m['type_description_hash'])" $1; }
+  [ -n "$STALLED" ] || {
+  acts by_ros2 >"$OUT/recorded.ros2"; acts by_rost2 >"$OUT/recorded.rost2"
+  FILTER='' compare_streams recorded
   mcap_topics by_ros2 >"$OUT/meta.ros2"; mcap_topics by_rost2 >"$OUT/meta.rost2"; FILTER='' compare_streams meta
+  }
   for l in r1 r2; do grep -iE 'warn|error' /tmp/$l.log | sed -E 's/\[[0-9.]+\] //' | sort -u >/tmp/$l.w; done
   cp /tmp/r1.w "$OUT/warnings.ros2"; cp /tmp/r2.w "$OUT/warnings.rost2"
   ok same_warnings 'cmp -s /tmp/r1.w /tmp/r2.w'; diff /tmp/r1.w /tmp/r2.w | cut -c1-250 | head
@@ -240,14 +247,15 @@ for d in sorted(b.get_all_message_definitions(), key=lambda d: d.topic_type):
   print('#####', d.topic_type, d.encoding); print(d.encoded_message_definition)
 P
   }
-  schemas by_ros2 >"$OUT/schemas.ros2"; schemas by_rost2 >"$OUT/schemas.rost2"; FILTER='' compare_streams schemas
+  [ -n "$STALLED" ] || { schemas by_ros2 >"$OUT/schemas.ros2"; schemas by_rost2 >"$OUT/schemas.rost2"; FILTER='' compare_streams schemas; }
   # selection rules
   sel() { # name args: topics of a short recording by each tool
     local name=$1; shift; rm -rf s1 s2
     python3 $HERE/run_for.py 6 ros2 bag record --disable-keyboard-controls -o s1 "$@" >/dev/null 2>&1 & STREAMS+=($!)
     python3 $HERE/run_for.py 6 $ROST2 bag record --disable-keyboard-controls -o s2 "$@" >/dev/null 2>&1 & STREAMS+=($!)
     sleep 1; wait_streams; sleep 1
-    mcap_topics s1 | cut -d' ' -f1 >"$OUT/$name.ros2"; mcap_topics s2 | cut -d' ' -f1 >"$OUT/$name.rost2"; FILTER='' compare_streams "$name"
+    mcap_topics s1 | cut -d' ' -f1 >"$OUT/$name.ros2"; mcap_topics s2 | cut -d' ' -f1 >"$OUT/$name.rost2"
+    if [ ! -s "$OUT/$name.ros2" ] && [ -s "$OUT/$name.rost2" ]; then echo "SKIP $name: Python ros2 recorded nothing"; else FILTER='' compare_streams "$name"; fi
   }
   sel sel_all_actions --all-actions
   sel sel_all_but --all --exclude-actions /fibonacci
@@ -269,7 +277,7 @@ P
   for t in ros2 $ROST2; do
     n=$(basename $t)
     python3 $HERE/run_for.py 25 ros2 topic echo /fibonacci/_action/feedback example_interfaces/action/Fibonacci_FeedbackMessage --field feedback >"$OUT/replay.$n" 2>/dev/null & STREAMS+=($!)
-    sleep 4; timeout 18 $t bag play --disable-keyboard-controls --send-actions-as-client by_ros2 --actions /fibonacci --topics /none >/tmp/play.$n.log 2>&1
+    sleep 4; timeout 18 $t bag play --disable-keyboard-controls --send-actions-as-client $BAG --actions /fibonacci --topics /none >/tmp/play.$n.log 2>&1
     sleep 1; pkill -INT -f 'topic echo /fibonacci'; wait_streams
   done
   FILTER='' compare_streams replay
@@ -277,7 +285,7 @@ P
   for t in ros2 $ROST2; do
     n=$(basename $t)
     python3 $HERE/run_for.py 22 ros2 topic echo /other/_action/feedback example_interfaces/action/Fibonacci_FeedbackMessage --field feedback >"$OUT/raw.$n" 2>/dev/null & STREAMS+=($!)
-    sleep 4; timeout 16 $t bag play --disable-keyboard-controls by_ros2 --actions /fibonacci --topics /none --remap /fibonacci/_action/feedback:=/other/_action/feedback >/dev/null 2>&1
+    sleep 4; timeout 16 $t bag play --disable-keyboard-controls $BAG --actions /fibonacci --topics /none --remap /fibonacci/_action/feedback:=/other/_action/feedback >/dev/null 2>&1
     sleep 1; pkill -INT -f 'topic echo /other'; wait_streams
   done
   FILTER='' compare_streams raw
