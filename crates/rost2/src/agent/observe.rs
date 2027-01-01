@@ -194,7 +194,20 @@ fn unix_now() -> f64 {
     SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs_f64()
 }
 
+/// Every subscription and service client has open files of its own. The usual soft limit of 1024
+/// is too low for a large robot, and past it nodes are left out without a word.
+fn raise_open_file_limit() {
+    let mut l = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+    unsafe {
+        if libc::getrlimit(libc::RLIMIT_NOFILE, &mut l) == 0 {
+            l.rlim_cur = l.rlim_max;
+            libc::setrlimit(libc::RLIMIT_NOFILE, &l);
+        }
+    }
+}
+
 pub fn observe(ctx: &Ctx, o: &Options) -> Result<Observation> {
+    raise_open_file_limit();
     // This process subscribes anyway, so it looks for itself instead of asking the daemon.
     let graph = ctx.graph(&GraphOpts { no_daemon: true, spin_time: None })?;
     let mut out = Observation { format: FORMAT, domain: ctx.domain, rmw: crate::cmd::doctor::rmw_identifier(), ..Default::default() };
