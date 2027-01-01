@@ -16,6 +16,7 @@ if [ "${1:-}" = "--rmw" ]; then export RMW_IMPLEMENTATION=$2; fi
 # ---- scenario --------------------------------------------------------------
 ros2 run demo_nodes_cpp talker >/dev/null 2>&1 &
 ros2 run demo_nodes_cpp listener >/dev/null 2>&1 &
+ros2 run demo_nodes_cpp listener_best_effort --ros-args -r __node:=listener_best_effort -r chatter:=/best_effort >/dev/null 2>&1 &
 ros2 run demo_nodes_cpp add_two_ints_server >/dev/null 2>&1 &
 ros2 run demo_nodes_cpp parameter_blackboard >/dev/null 2>&1 &
 ros2 run action_tutorials_cpp fibonacci_action_server >/dev/null 2>&1 &
@@ -76,6 +77,7 @@ check topic_type topic type /chatter
 check topic_find topic find std_msgs/msg/String
 check topic_info topic info /chatter
 check topic_info_v topic info -v /chatter
+check topic_info_v_best_effort topic info -v /best_effort
 check topic_info_unknown topic info /nope
 check node_list node list
 check node_list_c node list -c

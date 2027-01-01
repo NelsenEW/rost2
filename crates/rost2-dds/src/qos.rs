@@ -1,6 +1,7 @@
 //! ROS QoS profiles: presets, ros2cli-style overrides, rustdds conversion and
 //! the "compatible with running endpoints" choice used by echo/pub.
 
+use crate::graph::Kind;
 use rustdds::policy::{Deadline, Durability, History, Lifespan, Liveliness, Reliability};
 use rustdds::{QosPolicies, QosPolicyBuilder};
 use serde::{Deserialize, Serialize};
@@ -135,7 +136,7 @@ impl Qos {
     }
 
     /// QoS of a remote endpoint from its discovery data.
-    pub fn from_dds(q: &QosPolicies) -> Qos {
+    pub fn from_dds(q: &QosPolicies, kind: Kind) -> Qos {
         let dur_ns = |d: rustdds::Duration| -> Nanos { if d == rustdds::Duration::INFINITE { None } else { Some(d.to_nanoseconds()) } };
         let (liveliness, lease) = match q.liveliness() {
             Some(Liveliness::Automatic { lease_duration }) => (Live::Automatic, dur_ns(lease_duration)),
@@ -156,7 +157,9 @@ impl Qos {
             reliability: match q.reliability() {
                 Some(Reliability::BestEffort) => Rel::BestEffort,
                 Some(Reliability::Reliable { .. }) => Rel::Reliable,
-                // DDS default for writers is reliable; readers best effort.
+                // Not sent means the default, which is not the same for both sides (DDS 1.4,
+                // 2.2.3): Fast DDS 3 leaves out a best effort reader's, as does Cyclone DDS 0.10.
+                None if kind == Kind::Reader => Rel::BestEffort,
                 None => Rel::Reliable,
             },
             durability: match q.durability() {
@@ -356,6 +359,13 @@ mod choose_tests {
         let best = Qos { reliability: Rel::BestEffort, ..reliable };
         let (q, n) = choose_qos(&QosArgs::default(), "sensor_data", &[latched, best]);
         assert_eq!((q.reliability, q.durability, n.len()), (Rel::BestEffort, Dur::Volatile, 2));
+    }
+
+    #[test]
+    fn reliability_that_was_not_sent() {
+        let sent = rustdds::QosPolicyBuilder::new().build();
+        assert_eq!(Qos::from_dds(&sent, Kind::Reader).reliability, Rel::BestEffort);
+        assert_eq!(Qos::from_dds(&sent, Kind::Writer).reliability, Rel::Reliable);
     }
 
     #[test]

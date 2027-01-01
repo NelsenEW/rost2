@@ -315,7 +315,7 @@ impl Session {
                 kind: Kind::Writer,
                 dds_topic: t.topic_name.clone(),
                 dds_type: t.type_name.clone(),
-                qos: Qos::from_dds(&t.qos()),
+                qos: Qos::from_dds(&t.qos(), Kind::Writer),
                 type_hash: user_hash(&w.user_data),
             });
         }
@@ -330,7 +330,7 @@ impl Session {
                 kind: Kind::Reader,
                 dds_topic: t.topic_name().clone(),
                 dds_type: t.type_name().clone(),
-                qos: Qos::from_dds(&t.qos()),
+                qos: Qos::from_dds(&t.qos(), Kind::Reader),
                 type_hash: user_hash(&r.user_data),
             });
         }
