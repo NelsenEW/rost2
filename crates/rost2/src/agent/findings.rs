@@ -189,8 +189,10 @@ fn traffic(o: &Observation, name: &str, t: &Topic, l: &mut List) {
     if !invalid.is_empty() {
         l.add(Level::Error, "invalid_numbers", name, format!("{by} sends NaN in: {}", invalid.join(", ")), format!("topic echo {name} --once"));
     }
-    // Simulated stamps say nothing about this computer's clock.
-    if let Some(age) = m.age.filter(|_| !m.latched && !o.topics.contains_key("/clock")) {
+    // Simulated stamps say nothing about this computer's clock, and bond (every lifecycle node of
+    // Nav2) stamps with the steady clock, which starts at boot.
+    let other_clock = o.topics.contains_key("/clock") || t.types.iter().any(|t| t == "bond/msg/Status");
+    if let Some(age) = m.age.filter(|_| !m.latched && !other_clock) {
         if age > o.taken_at - o.seconds - 1.0 {
             l.add(Level::Warning, "stamp_zero", name, format!("{by} leaves header.stamp at 0; time filters and tf lookups will reject it"), "set the stamp from the node's clock");
         } else if age > o.seconds {
@@ -511,6 +513,10 @@ mod tests {
             assert_eq!(rules(&find(&o)), [rule], "{age}");
         }
         set(&mut o, 0.0);
+        let mut bond = topic("bond/msg/Status", &["/slam"], &["/lidar"], Some(10.0));
+        bond.traffic.as_mut().unwrap().age = Some(1.7e9);
+        o.topics.insert("/bond".into(), bond);
+        assert_eq!(find(&o), vec![]);
         o.nodes.get_mut("/slam").unwrap().params = Some([("use_sim_time".to_string(), "True".to_string())].into());
         assert_eq!(rules(&find(&o)), ["sim_time_without_clock"]);
         o.topics.insert("/clock".into(), topic("rosgraph_msgs/msg/Clock", &["/sim"], &["/slam"], Some(100.0)));
