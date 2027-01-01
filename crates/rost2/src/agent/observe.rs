@@ -18,7 +18,7 @@ use rost2_dds::graph::{Graph, Kind};
 use rost2_dds::qos::{Dur, Qos, QosArgs, choose_qos};
 use rost2_dds::timing;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -213,25 +213,40 @@ pub fn observe(ctx: &Ctx, o: &Options) -> Result<Observation> {
             Ok(None) => {}
             Err(e) => t.not_measured = Some(e.to_string()),
         }
+        receive(&mut watches);
     }
-    let mut asks = if o.params { questions(ctx, &graph, &out) } else { vec![] };
+    // Connecting to a service takes tens of milliseconds, seconds for a whole robot. The topics
+    // are read after every question: a message counts as arrived when it is taken from its queue.
+    let mut asks = vec![];
+    if o.params {
+        for (node, question) in questions(&graph, &out) {
+            asks.extend(ask(ctx, &node, question));
+            receive(&mut watches);
+        }
+    }
 
     let start = Instant::now();
-    while start.elapsed() < o.window {
-        let mut got = false;
-        for w in &mut watches {
-            got |= w.receive();
-        }
+    let mut asked = start;
+    let mut todo = VecDeque::new();
+    // Nodes that told their parameter names are asked for the values even if that takes longer.
+    while start.elapsed() < o.window
+        || !todo.is_empty()
+        || (asks.iter().any(|a| matches!(a.question, Question::Values(_))) && asked.elapsed() < timing::SERVICE_QUICK_WAIT)
+    {
+        let got = receive(&mut watches);
         let mut next = vec![];
         for mut a in std::mem::take(&mut asks) {
             match a.client.try_reply(&a.pending) {
                 Ok(None) => next.push(a),
-                Ok(Some(reply)) => next.extend(answer(ctx, &mut out, a, &reply)),
+                Ok(Some(reply)) => todo.extend(answer(ctx, &mut out, a, &reply)),
                 Err(_) => {}
             }
         }
         asks = next;
-        if !got {
+        if let Some((node, question)) = todo.pop_front() {
+            asks.extend(ask(ctx, &node, question));
+            asked = Instant::now();
+        } else if !got {
             std::thread::sleep(timing::HZ_POLL);
         }
     }
@@ -342,6 +357,11 @@ fn watch(ctx: &Ctx, name: &str, t: &mut Topic, o: &Options) -> Result<Option<Wat
         sample: None,
         keep: keep.then(Vec::new),
     }))
+}
+
+/// Take what has arrived on all topics; whether there was anything.
+fn receive(watches: &mut [Watch]) -> bool {
+    watches.iter_mut().fold(false, |got, w| w.receive() | got)
 }
 
 impl Watch {
@@ -491,18 +511,11 @@ fn diagnostic_level(s: &Struct) -> String {
 
 // ---- parameters and lifecycle states -------------------------------------------
 
-/// Ask every node at once; the answers are collected while the topics are watched.
-fn questions(ctx: &Ctx, g: &Graph, out: &Observation) -> Vec<Ask> {
-    let mut asks = vec![];
-    for node in out.nodes.keys() {
-        if out.services.contains_key(&format!("{node}/list_parameters")) {
-            asks.extend(ask(ctx, node, Question::Names));
-        }
-    }
-    for node in lifecycle::lifecycle_nodes(g, false).into_iter().collect::<BTreeSet<_>>() {
-        asks.extend(ask(ctx, &node, Question::State));
-    }
-    asks
+/// What to ask every node; the answers are collected while the topics are watched.
+fn questions(g: &Graph, out: &Observation) -> Vec<(String, Question)> {
+    let names = out.nodes.keys().filter(|n| out.services.contains_key(&format!("{n}/list_parameters")));
+    let states = lifecycle::lifecycle_nodes(g, false).into_iter().collect::<BTreeSet<_>>();
+    names.map(|n| (n.clone(), Question::Names)).chain(states.into_iter().map(|n| (n, Question::State))).collect()
 }
 
 fn ask(ctx: &Ctx, node: &str, question: Question) -> Option<Ask> {
@@ -522,7 +535,7 @@ fn ask(ctx: &Ctx, node: &str, question: Question) -> Option<Ask> {
 }
 
 /// Store an answer; the parameter names lead to the question for their values.
-fn answer(ctx: &Ctx, out: &mut Observation, a: Ask, reply: &[u8]) -> Option<Ask> {
+fn answer(ctx: &Ctx, out: &mut Observation, a: Ask, reply: &[u8]) -> Option<(String, Question)> {
     let ty = match a.question {
         Question::Names => "rcl_interfaces/srv/ListParameters_Response",
         Question::Values(_) => "rcl_interfaces/srv/GetParameters_Response",
@@ -537,7 +550,7 @@ fn answer(ctx: &Ctx, out: &mut Observation, a: Ask, reply: &[u8]) -> Option<Ask>
                 _ => vec![],
             };
             node.params = Some(BTreeMap::new());
-            if names.is_empty() { None } else { ask(ctx, &a.node, Question::Values(names)) }
+            (!names.is_empty()).then_some((a.node, Question::Values(names)))
         }
         Question::Values(names) => {
             let values = structs(&m, "values").iter().map(|v| param::value_py(v).1.unwrap_or_else(|| "(not set)".into()));

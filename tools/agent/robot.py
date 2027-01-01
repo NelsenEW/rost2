@@ -5,6 +5,7 @@ With @FILE the fault is read from FILE, which is deleted: nothing on the robot n
 
 Sensors, odometry, a planner, a motor driver and their transforms, as real ROS 2 nodes.
 Without FAULT everything works. Each fault is one that people meet on real robots.
+`crowd` is no fault: the healthy robot with 60 more nodes that do nothing.
 """
 import math
 import multiprocessing as mp
@@ -183,6 +184,16 @@ def camera(n, fault):
     return n.create_timer(0.1, tick)
 
 
+def crowd():
+    import rclpy
+    from rclpy.executors import SingleThreadedExecutor
+    rclpy.init(args=['--ros-args', '--log-level', 'fatal'])
+    executor = SingleThreadedExecutor()
+    for i in range(60):
+        executor.add_node(rclpy.create_node(f'extra_{i}'))
+    executor.spin()
+
+
 NODES = {
     'lidar_driver': lidar, 'imu_driver': imu, 'odometry': odometry, 'robot_description': description,
     'obstacle_detector': detector, 'planner': planner, 'motor_driver': motors, 'battery_monitor': battery, 'camera_driver': camera,
@@ -196,8 +207,8 @@ def main():
         with open(file) as f:
             fault = f.read().strip()
         os.remove(file)
-    if fault != 'healthy' and fault not in FAULTS:
-        sys.exit(f'unknown fault {fault}; one of: healthy {" ".join(FAULTS)}')
+    if fault not in ('healthy', 'crowd') and fault not in FAULTS:
+        sys.exit(f'unknown fault {fault}; one of: healthy crowd {" ".join(FAULTS)}')
     from rclpy.parameter import Parameter
     for name, make in NODES.items():
         kw = {}
@@ -205,6 +216,8 @@ def main():
             kw['parameter_overrides'] = [Parameter('use_sim_time', value=True)]
         # fork: the code of the nodes is only in this process once its file is deleted
         mp.get_context('fork').Process(target=node, args=(name, lambda n, m=make: m(n, fault)), kwargs=kw, daemon=True).start()
+    if fault == 'crowd':
+        mp.get_context('fork').Process(target=crowd, daemon=True).start()
     while True:
         time.sleep(60)
 
