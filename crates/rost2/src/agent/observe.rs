@@ -113,7 +113,7 @@ pub struct Traffic {
     /// Arrival minus `header.stamp` of the last message, in seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub age: Option<f64>,
-    /// Fields of the last message that are NaN, or arrays without a finite value.
+    /// Fields of the last message that are NaN, or arrays with nothing but NaN.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub not_finite: Vec<String>,
 }
@@ -458,12 +458,12 @@ fn header(m: &Struct, arrival: f64) -> (Option<String>, Option<f64>) {
 fn not_finite(m: &Struct, at: &str, out: &mut Vec<String>) {
     for (f, v) in m.iter() {
         let path = if at.is_empty() { f.name.clone() } else { format!("{at}.{}", f.name) };
-        let none = |finite: usize, len: usize| len > 0 && finite == 0;
         let bad = match v {
             Value::F32(x) => x.is_nan(),
             Value::F64(x) => x.is_nan(),
-            Value::Array(Array::F32(a)) => none(a.iter().filter(|x| x.is_finite()).count(), a.len()),
-            Value::Array(Array::F64(a)) => none(a.iter().filter(|x| x.is_finite()).count(), a.len()),
+            // infinite is a measurement: a laser scan with nothing in range (REP 117)
+            Value::Array(Array::F32(a)) => !a.is_empty() && a.iter().all(|x| x.is_nan()),
+            Value::Array(Array::F64(a)) => !a.is_empty() && a.iter().all(|x| x.is_nan()),
             Value::Struct(s) => {
                 not_finite(s, &path, out);
                 false
@@ -560,6 +560,27 @@ fn answer(ctx: &Ctx, out: &mut Observation, a: Ask, reply: &[u8]) -> Option<(Str
         Question::State => {
             node.state = m.get("current_state").and_then(Value::as_struct).map(|s| text(s, "label"));
             None
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nan_but_not_infinity_is_invalid() {
+        let ctx = Ctx::new();
+        let schema = ctx.registry().resolve("std_msgs/msg/Float32MultiArray").unwrap();
+        let invalid = |data: &str| {
+            let m = input::message_from_yaml_str(&schema, &format!("{{data: {data}}}"), &Default::default()).unwrap();
+            let mut out = vec![];
+            not_finite(&m, "", &mut out);
+            out
+        };
+        assert_eq!(invalid("[.nan, .nan]"), ["data"]);
+        for fine in ["[]", "[.inf, .inf]", "[.nan, 1.0]"] {
+            assert!(invalid(fine).is_empty(), "{fine}");
         }
     }
 }

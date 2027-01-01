@@ -158,6 +158,16 @@ fn is_continuous(ty: &str) -> bool {
     (ty.starts_with("sensor_msgs/") && !ty.contains("/Joy")) || ["nav_msgs/msg/Odometry", "tf2_msgs/msg/TFMessage"].contains(&ty)
 }
 
+/// Fields for which the message definition says that NaN means "not measured".
+fn may_be_nan(ty: &str, field: &str) -> bool {
+    match ty {
+        "sensor_msgs/msg/BatteryState" => field != "voltage",
+        "sensor_msgs/msg/NavSatFix" => field == "altitude",
+        "sensor_msgs/msg/MagneticField" => field.starts_with("magnetic_field."),
+        _ => false,
+    }
+}
+
 fn traffic(o: &Observation, name: &str, t: &Topic, l: &mut List) {
     let Some(m) = &t.traffic else { return };
     let by = names(&t.publishers);
@@ -175,8 +185,9 @@ fn traffic(o: &Observation, name: &str, t: &Topic, l: &mut List) {
     {
         l.add(Level::Error, "messages_stopped", name, format!("{by} sent {hz:.1} Hz and then nothing for the last {quiet:.1} s"), format!("check {by} and its logs"));
     }
-    if !m.not_finite.is_empty() {
-        l.add(Level::Error, "invalid_numbers", name, format!("{by} sends NaN or no finite value in: {}", m.not_finite.join(", ")), format!("topic echo {name} --once"));
+    let invalid: Vec<&str> = m.not_finite.iter().map(String::as_str).filter(|f| !t.types.iter().any(|ty| may_be_nan(ty, f))).collect();
+    if !invalid.is_empty() {
+        l.add(Level::Error, "invalid_numbers", name, format!("{by} sends NaN in: {}", invalid.join(", ")), format!("topic echo {name} --once"));
     }
     // Simulated stamps say nothing about this computer's clock.
     if let Some(age) = m.age.filter(|_| !m.latched && !o.topics.contains_key("/clock")) {
@@ -492,6 +503,24 @@ mod tests {
         assert_eq!(rules(&find(&o)), ["sim_time_without_clock"]);
         o.topics.insert("/clock".into(), topic("rosgraph_msgs/msg/Clock", &["/sim"], &["/slam"], Some(100.0)));
         assert_eq!(rules(&find(&o)), ["mixed_sim_time"]);
+    }
+
+    #[test]
+    fn nan_that_means_not_measured() {
+        let mut o = robot();
+        let with = |ty, fields: &[&str]| {
+            let mut t = topic(ty, &["/lidar"], &["/slam"], Some(1.0));
+            t.traffic.as_mut().unwrap().not_finite = fields.iter().map(|f| f.to_string()).collect();
+            t
+        };
+        o.topics.insert("/battery".into(), with("sensor_msgs/msg/BatteryState", &["temperature", "cell_voltage"]));
+        o.topics.insert("/fix".into(), with("sensor_msgs/msg/NavSatFix", &["altitude"]));
+        assert_eq!(find(&o), vec![]);
+        o.topics.insert("/battery".into(), with("sensor_msgs/msg/BatteryState", &["voltage", "current"]));
+        o.topics.insert("/fix".into(), with("sensor_msgs/msg/NavSatFix", &["latitude"]));
+        let f = find(&o);
+        assert_eq!(rules(&f), ["invalid_numbers", "invalid_numbers"]);
+        assert!(f[0].what.ends_with("sends NaN in: voltage"), "{}", f[0].what);
     }
 
     #[test]
