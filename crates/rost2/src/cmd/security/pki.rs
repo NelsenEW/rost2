@@ -255,7 +255,8 @@ mod tests {
     fn cert_roundtrip_and_signature() {
         let (ca, ca_key) = build_key_and_cert(&name_cn("sros2CA"), true, None).unwrap();
         assert_eq!(ca.subject, ca.issuer);
-        assert_eq!(ca.not_after.y - ca.not_before.y, 10);
+        // 3650 days are two or three days short of ten years
+        assert!((9..=10).contains(&(ca.not_after.y - ca.not_before.y)));
         let (leaf, _) = build_key_and_cert(&name_cn("/a/b"), false, Some((&ca.subject, &ca_key))).unwrap();
         assert_eq!(leaf.issuer, ca.subject);
         let pem = leaf.pem();
