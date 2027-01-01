@@ -234,12 +234,16 @@ fn unpublished(o: &Observation, l: &mut List) {
             .map(|(n, _)| n)
             .collect();
         let who = names(&t.subscribers);
-        if near.is_empty() {
-            let level = if t.types.iter().any(|t| is_continuous(t)) { Level::Warning } else { Level::Note };
-            l.add(level, "no_publisher", name, format!("{who} subscribes but nobody publishes"), "start its source, or check the topic name");
+        let unheard = near.iter().any(|n| o.topics[*n].subscribers.is_empty());
+        let near: Vec<String> = near.into_iter().map(|n| format!("{n} (by {})", names(&o.topics[n].publishers))).collect();
+        let similar = if near.is_empty() { String::new() } else { format!("; the same type is published on {}", near.join(", ")) };
+        let what = format!("{who} subscribes but nobody publishes{similar}");
+        if unheard {
+            l.add(Level::Error, "topic_name_mismatch", name, what, "remap one side to the other's topic name");
         } else {
-            let near: Vec<String> = near.into_iter().map(|n| format!("{n} (by {})", names(&o.topics[n].publishers))).collect();
-            l.add(Level::Error, "topic_name_mismatch", name, format!("{who} subscribes but nobody publishes; the same type is published on {}", near.join(", ")), "remap one side to the other's topic name");
+            // a publisher with a subscriber of its own is no lost half: /cmd_vel next to an unused /cmd_vel_joy
+            let level = if t.types.iter().any(|t| is_continuous(t)) { Level::Warning } else { Level::Note };
+            l.add(level, "no_publisher", name, what, "start its source, or check the topic name");
         }
     }
 }
@@ -476,6 +480,14 @@ mod tests {
         assert!(f[0].what.contains("/scan (by /lidar)"), "{}", f[0].what);
         o.topics.insert("/initialpose".into(), topic("geometry_msgs/msg/PoseWithCovarianceStamped", &[], &["/slam"], None));
         assert_eq!(find(&o).last().unwrap().level, Level::Note);
+        // an optional input of a multiplexer, next to its connected output
+        let twist = "geometry_msgs/msg/Twist";
+        o = robot();
+        o.topics.insert("/cmd_vel".into(), topic(twist, &["/lidar"], &["/slam"], Some(10.0)));
+        o.topics.insert("/cmd_vel_joy".into(), topic(twist, &[], &["/lidar"], None));
+        let f = find(&o);
+        assert_eq!((rules(&f), f[0].level), (vec!["no_publisher"], Level::Note));
+        assert!(f[0].what.contains("/cmd_vel (by /lidar)"), "{}", f[0].what);
         assert!(alike("/cmd_vel", "/cmd_vell") && alike("/a/scan", "/scan") && alike("/cmd_vel_safe", "/cmd_vel") && !alike("/map", "/battery"));
     }
 
