@@ -226,6 +226,12 @@ fn alike(a: &str, b: &str) -> bool {
     x.is_subset(&y) || y.is_subset(&x) || distance(a, b) * 3 <= a.len().max(b.len())
 }
 
+/// Nodes that people start to look at a robot: they subscribe, but do nothing with a message.
+fn only_looks(node: &str) -> bool {
+    let name = node.rsplit('/').next().unwrap_or_default();
+    ["rosbag2_recorder", "rviz", "rqt", "foxglove_bridge", "rosbridge"].iter().any(|n| name.starts_with(n))
+}
+
 /// Subscriptions that nobody serves, next to a publisher that nobody hears.
 fn unpublished(o: &Observation, l: &mut List) {
     for (name, t) in o.topics.iter().filter(|(n, t)| t.publishers.is_empty() && !is_plumbing(n)) {
@@ -236,7 +242,7 @@ fn unpublished(o: &Observation, l: &mut List) {
             .map(|(n, _)| n)
             .collect();
         let who = names(&t.subscribers);
-        let unheard = near.iter().any(|n| o.topics[*n].subscribers.is_empty());
+        let unheard = near.iter().any(|n| o.topics[*n].subscribers.iter().all(|s| only_looks(&s.node)));
         let near: Vec<String> = near.into_iter().map(|n| format!("{n} (by {})", names(&o.topics[n].publishers))).collect();
         let similar = if near.is_empty() { String::new() } else { format!("; the same type is published on {}", near.join(", ")) };
         let what = format!("{who} subscribes but nobody publishes{similar}");
@@ -490,6 +496,9 @@ mod tests {
         let f = find(&o);
         assert_eq!((rules(&f), f[0].level), (vec!["no_publisher"], Level::Note));
         assert!(f[0].what.contains("/cmd_vel (by /lidar)"), "{}", f[0].what);
+        // recording or showing a topic does not make it the right one
+        o.topics.insert("/cmd_vel".into(), topic(twist, &["/lidar"], &["/rosbag2_recorder", "/rviz2"], Some(10.0)));
+        assert_eq!(rules(&find(&o)), ["topic_name_mismatch"]);
         assert!(alike("/cmd_vel", "/cmd_vell") && alike("/a/scan", "/scan") && alike("/cmd_vel_safe", "/cmd_vel") && !alike("/map", "/battery"));
     }
 
